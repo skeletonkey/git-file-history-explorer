@@ -33,6 +33,45 @@ const (
 	commitInfoToFile    float64 = .35
 )
 
+type historyList struct {
+	widget.List
+	selected widget.ListItemID
+}
+
+func newHistoryList(canvas fyne.Canvas, length func() int, update func(widget.ListItemID, fyne.CanvasObject)) *historyList {
+	list := &historyList{}
+	list.ExtendBaseWidget(list)
+	list.Length = length
+	list.CreateItem = func() fyne.CanvasObject { return widget.NewLabel("template") }
+	list.UpdateItem = update
+	// Fyne sends keys to the canvas only when no widget has focus.
+	canvas.SetOnTypedKey(func(event *fyne.KeyEvent) {
+		if canvas.Overlays().Top() == nil && (event.Name == fyne.KeyUp || event.Name == fyne.KeyDown) {
+			list.TypedKey(event)
+		}
+	})
+	return list
+}
+
+func (list *historyList) onCommitSelected(load func(widget.ListItemID)) {
+	list.OnSelected = func(id widget.ListItemID) {
+		list.selected = id
+		load(id)
+	}
+}
+
+func (list *historyList) TypedKey(event *fyne.KeyEvent) {
+	// Let Fyne move the focus indicator, then select relative to the
+	// current commit, including after a failed load restores a selection.
+	list.List.TypedKey(event)
+	switch event.Name {
+	case fyne.KeyUp:
+		list.Select(list.selected - 1)
+	case fyne.KeyDown:
+		list.Select(list.selected + 1)
+	}
+}
+
 func main() {
 	filename := getFileName()
 
@@ -49,18 +88,15 @@ func main() {
 	fileContentsLabel := widget.NewLabel(fileContents)
 	commitDetailsLabel := widget.NewLabel(repo.Commits[firstCommitIndex].FullCommit)
 
-	commitList := widget.NewList(
+	commitList := newHistoryList(w.Canvas(),
 		func() int {
 			return len(repo.Commits)
-		},
-		func() fyne.CanvasObject {
-			return widget.NewLabel("template")
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			o.(*widget.Label).SetText(repo.Commits[i].Label())
 		})
 	commitList.Select(firstCommitIndex)
-	commitList.OnSelected = func(id widget.ListItemID) {
+	commitList.onCommitSelected(func(id widget.ListItemID) {
 		fileContents, err := repo.GetFileLogs(id)
 		if err != nil {
 			report.ErrorPopUp(
@@ -73,7 +109,7 @@ func main() {
 		}
 		fileContentsLabel.SetText(fileContents)
 		commitDetailsLabel.SetText(repo.Commits[id].FullCommit)
-	}
+	})
 	commitList.OnUnselected = func(id widget.ListItemID) {
 		lastCommitId = id
 	}
