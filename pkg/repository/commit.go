@@ -6,7 +6,8 @@ const (
 	commitLabelMaxLength = 34 // characters - zero-based # - appears to be limited by list widget
 )
 
-type commitData struct {
+// CommitData describes one revision of the file.
+type CommitData struct {
 	author     string
 	committer  string
 	FullCommit string
@@ -15,7 +16,7 @@ type commitData struct {
 	shortHash  string
 }
 
-func newCommitData(c *object.Commit) (d commitData) {
+func newCommitData(c *object.Commit) (d CommitData) {
 	d.author = c.Author.String()
 	d.committer = c.Committer.String()
 	d.FullCommit = c.String()
@@ -26,7 +27,7 @@ func newCommitData(c *object.Commit) (d commitData) {
 	return d
 }
 
-func (c commitData) Label() string {
+func (c CommitData) Label() string {
 	msg := c.shortHash + " - " + c.message
 	if len(msg) > commitLabelMaxLength {
 		msg = msg[:commitLabelMaxLength-3] + "..."

@@ -7,6 +7,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/skeletonkey/git-file-history-explorer/pkg/repository"
 )
 
 func TestCommitNavigation(t *testing.T) {
@@ -46,5 +48,25 @@ func TestCommitNavigation(t *testing.T) {
 	key(&fyne.KeyEvent{Name: fyne.KeyDown})
 	if !slices.Equal(selected, []int{0, 1, 2, 1, 0, 1}) {
 		t.Errorf("selection sequence: got %v", selected)
+	}
+}
+
+func TestSelectionWhileLoadingHistory(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	w := a.NewWindow("history")
+	defer w.Close()
+	var commits []repository.CommitData
+	list := newHistoryList(w.Canvas(), func() int { return len(commits) }, func(widget.ListItemID, fyne.CanvasObject) {})
+	w.SetContent(list)
+	var selected []int
+	list.onCommitSelected(func(id widget.ListItemID) { selected = append(selected, id) })
+	list.appendHistory(&commits, []repository.CommitData{{}})
+	list.appendHistory(&commits, []repository.CommitData{{}})
+	list.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	list.appendHistory(&commits, []repository.CommitData{{}})
+	list.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if !slices.Equal(selected, []int{0, 1, 2}) {
+		t.Fatalf("selection changed during loading: %v", selected)
 	}
 }

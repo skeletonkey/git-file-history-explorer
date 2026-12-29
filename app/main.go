@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path"
@@ -72,6 +73,15 @@ func (list *historyList) TypedKey(event *fyne.KeyEvent) {
 	}
 }
 
+func (list *historyList) appendHistory(commits *[]repository.CommitData, batch []repository.CommitData) {
+	first := len(*commits) == 0
+	*commits = append(*commits, batch...)
+	list.Refresh()
+	if first {
+		list.Select(firstCommitIndex)
+	}
+}
+
 func main() {
 	filename := getFileName()
 
@@ -80,13 +90,11 @@ func main() {
 
 	var lastCommitId widget.ListItemID = firstCommitIndex
 
-	repo := repository.NewRepo(filename)
-
-	fileContents, err := repo.GetFileLogs(firstCommitIndex)
+	repo, err := repository.OpenRepo(filename)
 	report.PanicOnError(err)
 
-	fileContentsLabel := widget.NewLabel(fileContents)
-	commitDetailsLabel := widget.NewLabel(repo.Commits[firstCommitIndex].FullCommit)
+	fileContentsLabel := widget.NewLabel("")
+	commitDetailsLabel := widget.NewLabel("Loading history…")
 
 	commitList := newHistoryList(w.Canvas(),
 		func() int {
@@ -95,7 +103,6 @@ func main() {
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			o.(*widget.Label).SetText(repo.Commits[i].Label())
 		})
-	commitList.Select(firstCommitIndex)
 	commitList.onCommitSelected(func(id widget.ListItemID) {
 		fileContents, err := repo.GetFileLogs(id)
 		if err != nil {
@@ -123,7 +130,36 @@ func main() {
 
 	w.Resize(fyne.NewSize(windowWidth, windowHeight))
 	w.CenterOnScreen()
-	w.SetTitle(fmt.Sprintf("%s [ver. %s]", repo.GetTitle(), version))
+	title := fmt.Sprintf("%s [ver. %s]", repo.GetTitle(), version)
+	w.SetTitle(title + " — Loading history…")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w.SetOnClosed(cancel)
+	a.Lifecycle().SetOnStarted(func() {
+		go func() {
+			err := repo.WalkHistory(ctx, func(batch []repository.CommitData) {
+				fyne.Do(func() {
+					if ctx.Err() == nil {
+						commitList.appendHistory(&repo.Commits, batch)
+					}
+				})
+			})
+			fyne.Do(func() {
+				if ctx.Err() != nil {
+					return
+				}
+				w.SetTitle(title)
+				if err != nil {
+					if len(repo.Commits) == 0 {
+						commitDetailsLabel.SetText("Could not load history.")
+					}
+					report.ErrorPopUp(err, w, nil)
+				} else if len(repo.Commits) == 0 {
+					commitDetailsLabel.SetText("No history for this file.")
+				}
+			})
+		}()
+	})
 	w.ShowAndRun()
 }
 
