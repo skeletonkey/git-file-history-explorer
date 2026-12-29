@@ -1,9 +1,9 @@
 package repository
 
-import "github.com/go-git/go-git/v5/plumbing/object"
+import (
+	"strings"
 
-const (
-	commitLabelMaxLength = 34 // characters - zero-based # - appears to be limited by list widget
+	"github.com/go-git/go-git/v5/plumbing/object"
 )
 
 type commitData struct {
@@ -27,9 +27,6 @@ func newCommitData(c *object.Commit) (d commitData) {
 }
 
 func (c commitData) Label() string {
-	msg := c.shortHash + " - " + c.message
-	if len(msg) > commitLabelMaxLength {
-		msg = msg[:commitLabelMaxLength-3] + "..."
-	}
-	return msg
+	subject, _, _ := strings.Cut(c.message, "\n")
+	return c.shortHash + " - " + strings.TrimSuffix(subject, "\r")
 }

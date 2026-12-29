@@ -48,3 +48,15 @@ func TestCommitNavigation(t *testing.T) {
 		t.Errorf("selection sequence: got %v", selected)
 	}
 }
+
+func TestHistoryListTruncatesAtAvailableWidth(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	w := a.NewWindow("history")
+	defer w.Close()
+	list := newHistoryList(w.Canvas(), func() int { return 1 }, func(widget.ListItemID, fyne.CanvasObject) {})
+	label := list.CreateItem().(*widget.Label)
+	if label.Wrapping != fyne.TextWrapOff || label.Truncation != fyne.TextTruncateEllipsis {
+		t.Fatal("expected a single line with an ellipsis on overflow")
+	}
+}
