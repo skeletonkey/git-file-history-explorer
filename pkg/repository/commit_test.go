@@ -9,7 +9,7 @@ func TestCommitLabel(t *testing.T) {
 		{"Subject\r\n\r\nBody", "Subject"},
 		{"Short\n", "Short"},
 	} {
-		commit := commitData{shortHash: "abcd1234", message: tc.message}
+		commit := CommitData{shortHash: "abcd1234", message: tc.message}
 		if got := commit.Label(); got != "abcd1234 - "+tc.want {
 			t.Errorf("label for %q: got %q, want %q", tc.message, got, "abcd1234 - "+tc.want)
 		}
