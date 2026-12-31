@@ -21,7 +21,7 @@ import (
 // fyne_demo &
 
 const (
-	version = "0.1.1"
+	version = "0.2.2"
 
 	firstCommitIndex widget.ListItemID = 0
 
@@ -43,7 +43,11 @@ func newHistoryList(canvas fyne.Canvas, length func() int, update func(widget.Li
 	list := &historyList{}
 	list.ExtendBaseWidget(list)
 	list.Length = length
-	list.CreateItem = func() fyne.CanvasObject { return widget.NewLabel("template") }
+	list.CreateItem = func() fyne.CanvasObject {
+		label := widget.NewLabel("template")
+		label.Truncation = fyne.TextTruncateEllipsis
+		return label
+	}
 	list.UpdateItem = update
 	// Fyne sends keys to the canvas only when no widget has focus.
 	canvas.SetOnTypedKey(func(event *fyne.KeyEvent) {
